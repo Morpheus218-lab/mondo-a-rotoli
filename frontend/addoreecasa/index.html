@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>Addòre 'e casa — cos'è per te?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  /* Solo tema giorno: il rosso è quello del logo Addòre 'e casa. */
+  :root {
+    --paper: #EEF0F3;
+    --card: #FFFFFF;
+    --ink: #14181F;
+    --ink-soft: #5B6472;
+    --red: #AD0B0D;
+    --red-dark: #860809;
+    --red-pale: #FBE4D8;
+    --line: #D8DCE2;
+    --dot: rgba(20,24,31,0.055);
+    --stato-errore-bg: #FBEAEA;
+    --stato-errore-testo: #931414;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 72px 16px calc(84px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    background-image:
+      radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0);
+    background-size: 22px 22px;
+    color: var(--ink);
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Titolo: logo vettoriale originale, inserito nella pagina. */
+  .eyebrow {
+    color: var(--red);
+    margin: 4px auto 26px;
+    max-width: 440px;
+  }
+
+  .eyebrow svg { display: block; width: 100%; height: auto; }
+
+  .concept {
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+    text-align: justify;
+    margin: 0 auto 26px;
+    max-width: 440px;
+  }
+
+  .pagina {
+    width: 100%;
+    max-width: 520px;
+    flex-shrink: 0;
+  }
+
+  .strip {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: var(--card);
+    padding: 36px 30px 30px;
+    box-shadow: 0 18px 40px rgba(32,20,14,0.12);
+    position: relative;
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 0;
+    right: 0;
+    height: 12px;
+    background:
+      linear-gradient(135deg, var(--card) 50%, transparent 50%) 0 0,
+      linear-gradient(-135deg, var(--card) 50%, transparent 50%) 0 0;
+    background-size: 16px 16px;
+    background-repeat: repeat-x;
+    filter: drop-shadow(0 -2px 3px rgba(32,20,14,0.08));
+  }
+
+  /* --- ultimo messaggio: mini ricevuta --- */
+  .ultimo {
+    border: 1px dashed var(--line);
+    padding: 16px 16px 14px;
+    margin-bottom: 22px;
+    display: none;
+  }
+
+  .ultimo.visibile { display: block; }
+
+  .ultimo-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--red);
+    letter-spacing: 1px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+
+  .ultimo-quando {
+    color: var(--ink-soft);
+    font-weight: 400;
+    font-style: italic;
+  }
+
+  .ultimo-testo {
+    font-size: 14px;
+    line-height: 1.55;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+
+  .prossimo-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--red);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 15px;
+    font-family: 'Space Mono', monospace;
+    resize: vertical;
+    margin-bottom: 16px;
+  }
+
+  textarea::placeholder { color: #A99C8E; }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--red);
+  }
+
+  .contatore {
+    text-align: right;
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin: -10px 0 16px;
+  }
+
+  .contatore.limite {
+    color: var(--red);
+  }
+
+  button#invia {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    background: var(--ink);
+    color: var(--card);
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  button#invia:hover:not(:disabled) { background: var(--red); }
+
+  button#invia:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .status {
+    margin-top: 14px;
+    padding: 11px 12px;
+    font-size: 13px;
+    display: none;
+    border-left: 3px solid transparent;
+  }
+
+  .status.success {
+    display: block;
+    background: var(--red-pale);
+    border-left-color: var(--red);
+    color: var(--red-dark);
+  }
+
+  .status.error {
+    display: block;
+    background: var(--stato-errore-bg);
+    border-left-color: var(--stato-errore-testo);
+    color: var(--stato-errore-testo);
+  }
+
+  .footer-riga {
+    text-align: center;
+    font-size: 10px;
+    color: var(--ink-soft);
+    letter-spacing: 1px;
+    margin-top: 16px;
+  }
+
+  /* --- storico messaggi: rotolo, lista e rappresentazione binaria --- */
+  .storico {
+    width: 100%;
+    max-width: 440px;
+    margin: 34px auto 0;
+    flex-shrink: 0;
+  }
+
+  .storico-titolo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--red);
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  /* Menù a portata di dito: barra fissa in fondo allo schermo, sempre
+     raggiungibile col pollice, indipendentemente da dove si è scrollato. */
+  .storico-toggle {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    display: flex;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 20px rgba(32,20,14,0.14);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .toggle-btn {
+    flex: 1;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 16px 8px;
+    border: none;
+    border-right: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink-soft);
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .toggle-btn:last-child { border-right: none; }
+
+  .toggle-btn.attivo {
+    background: var(--ink);
+    color: var(--card);
+  }
+
+  .storico-vuoto {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-soft);
+    font-style: italic;
+    padding: 10px 0;
+  }
+
+  .storico-vista[hidden] { display: none; }
+
+  /* vista rotolo: testo verticale, font del rotolo fisico */
+  .ultimo-verticale-wrap {
+    display: flex;
+    justify-content: center;
+  }
+
+  .ultimo-verticale {
+    background: var(--card);
+    border: 1px dashed var(--line);
+    padding: 20px 20px;
+    width: fit-content;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 40px;
+    flex-shrink: 0;
+  }
+
+  .voce-verticale-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .ultimo-verticale-testo {
+    width: 22px;
+    text-align: center;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    line-height: 1.5;
+    flex-shrink: 0;
+  }
+
+  .like-verticale {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .like-verticale.attivo { color: var(--red); }
+
+  .condividi-btn {
+    display: flex;
+    align-items: center;
+    color: var(--ink-soft);
+    background: none;
+    border: none;
+    padding: 2px;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .condividi-btn:hover { color: var(--red); }
+
+  .voce-azioni {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* vista lista: box orizzontali, come lo storico originale */
+  .voce-storico {
+    background: var(--card);
+    border: 1px dashed var(--line);
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .voce-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--red);
+    letter-spacing: 1px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  .voce-quando {
+    color: var(--ink-soft);
+    font-weight: 400;
+    font-style: italic;
+  }
+
+  .voce-testo {
+    font-size: 14px;
+    line-height: 1.55;
+    word-break: break-word;
+    white-space: pre-wrap;
+    margin-bottom: 8px;
+  }
+
+  .voce-like {
+    font-size: 11px;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .voce-like.attivo { color: var(--red); }
+
+  /* Mosaico continuo: 16 colonne sono due byte UTF-8 per riga. */
+  .voce-binaria {
+    background: var(--card);
+    border: 1px dashed var(--line);
+    padding: 16px;
+    margin-bottom: 10px;
+  }
+
+  .binario-griglia {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    align-content: start;
+    width: 100%;
+    margin: 14px 0;
+  }
+
+  .binario-byte {
+    display: contents;
+  }
+
+  /* Griglia bianco/rosso: colori fissi del "codice binario" dell'installazione,
+     indipendenti dal tema chiaro/scuro del sito (come nella pagina con la
+     telecamera dedicata). */
+  .binario-bit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    background: #fff;
+    color: #14181F;
+    font-size: clamp(11px, 4.5vw, 20px);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .binario-bit.uno {
+    background: var(--red);
+    color: #fff;
+  }
+
+  .voce-binaria .binario-griglia {
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .binario-info, .binario-legenda {
+    font-size: 10px;
+    color: var(--ink-soft);
+  }
+
+  .binario-legenda { margin-bottom: 12px; }
+
+  .binario-anteprima {
+    margin: 0 0 20px;
+    padding: 17px 16px 15px;
+    border: 1px dashed var(--line);
+    background: var(--card);
+  }
+
+  .binario-anteprima[hidden] { display: none; }
+
+  .binario-anteprima .binario-griglia {
+    aspect-ratio: 1;
+    overflow-y: auto;
+    margin: 12px 0;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  .binario-anteprima-titolo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--red);
+    letter-spacing: 1px;
+  }
+
+  .binario-anteprima .binario-info {
+    border-top: 1px dashed var(--line);
+    padding-top: 10px;
+    font-size: 9px;
+    letter-spacing: 0.3px;
+  }
+
+  .binario-testo summary {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--red);
+    cursor: pointer;
+  }
+
+  .binario-testo p {
+    margin: 8px 0 0;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .esperienza-camera {
+    width: 100%;
+    max-width: 880px;
+    margin: 48px auto 0;
+    padding: 0 8px;
+  }
+
+  .camera-intestazione { margin: 22px 0; }
+
+  .camera-intestazione[hidden] { display: none; }
+
+  .camera-titolo {
+    margin: 0 0 12px;
+    color: var(--red);
+    font: 14px/1.6 'Press Start 2P', monospace;
+  }
+
+  .camera-intro {
+    margin: 0;
+    max-width: 620px;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+  }
+
+  .telecamera-btn {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+    padding: 20px 24px;
+    border: 1px solid var(--line);
+    background: var(--ink);
+    color: var(--card);
+    text-align: left;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+  }
+
+  .telecamera-btn:hover { background: var(--red); color: #fff; }
+  .telecamera-btn:disabled { opacity: 0.55; cursor: wait; }
+
+  .telecamera-btn-numero {
+    flex: 0 0 auto;
+    border: 1px solid currentColor;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .telecamera-btn-copy { flex: 1; min-width: 0; }
+
+  .telecamera-btn-titolo {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .telecamera-btn-descrizione {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 0.76;
+  }
+
+  .telecamera-btn-freccia { font-size: 20px; line-height: 1; }
+
+  @media (max-width: 430px) {
+    .telecamera-btn { gap: 12px; padding: 16px; }
+    .telecamera-btn-titolo { font-size: 12px; }
+    .telecamera-btn-descrizione { font-size: 10px; }
+  }
+
+  .telecamera-pannello[hidden] { display: none; }
+
+  .telecamera-pannello {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-top: 0;
+  }
+
+  .telecamera-stadio {
+    display: grid;
+    gap: 18px;
+    padding: 18px;
+    background: #201A17;
+  }
+
+  @media (min-width: 700px) {
+    .telecamera-stadio { grid-template-columns: 1fr 1fr; gap: 22px; padding: 22px; }
+  }
+
+  .telecamera-vista-titolo {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .telecamera-vista-titolo span:last-child { color: #e6aca6; }
+
+  .telecamera-griglia {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    margin: 0;
+    background: #fff;
+  }
+
+  .telecamera-griglia .binario-bit { font-size: clamp(11px, 4.5vw, 20px); }
+
+  .telecamera-video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    margin: 0;
+    background: #352d29;
+  }
+
+  .telecamera-video.ribaltata { transform: scaleX(-1); }
+
+  .telecamera-orientamento {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    font: 700 10px 'Space Mono', monospace;
+    cursor: pointer;
+  }
+
+  .telecamera-comandi { padding: 18px; }
+
+  .telecamera-comandi #statoTelecamera {
+    margin-bottom: 18px;
+    color: var(--red);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    font-size: 11px;
+  }
+
+  .telecamera-controlli {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 20px;
+  }
+
+  .telecamera-soglia {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 200px;
+    font-size: 11px;
+  }
+
+  .telecamera-soglia input { flex: 1; accent-color: var(--red); }
+
+  .telecamera-orientamento:hover {
+    border-color: var(--red);
+    color: var(--red-dark);
+  }
+
+  .torna-su {
+    position: fixed;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    right: 22px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--card);
+    border: none;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(32,20,14,0.25);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+  }
+
+  .torna-su.visibile { display: flex; }
+  .torna-su:hover { background: var(--red); }
+
+  .contametri {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    background: var(--ink);
+    color: var(--card);
+    padding: 9px 13px;
+    text-align: center;
+    box-shadow: 0 6px 16px rgba(32,20,14,0.25);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    pointer-events: none;
+  }
+
+  .contametri-unita {
+    font-size: 12px;
+    color: var(--red-pale);
+    margin-left: 2px;
+  }
+
+  .contametri.visibile { opacity: 1; transform: translateY(0); }
+
+  .contametri-etichetta {
+    display: block;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    letter-spacing: 0.5px;
+    color: var(--red-pale);
+    margin-bottom: 5px;
+  }
+
+  .contametri-valore {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--card);
+  }
+</style>
+</head>
+<body>
+  <div class="pagina">
+    <h1 class="eyebrow" aria-label="Addòre 'e casa"><svg viewBox="0 0 1289.9 614.2" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="currentColor"><path d="M683.4 0.0L751.3 0.0L804.9 46.1L741.4 46.1L683.4 0.0Z"/><path d="M1153.0 64.6C1153.0 64.6 1111.4 66.4 1106.2 104.8L1106.2 294.6C1106.2 294.6 1106.0 320.9 1133.7 320.8C1161.3 320.6 1281.1 320.8 1281.1 320.8C1281.1 320.8 1286.9 321.7 1288.4 314.7C1289.9 307.7 1288.4 235.0 1288.4 235.0C1288.4 235.0 1288.4 228.3 1280.8 227.7C1273.2 227.1 1197.7 227.7 1197.7 227.7C1197.7 227.7 1189.3 226.2 1189.3 216.2C1189.3 206.2 1192.7 203.1 1197.7 202.8C1202.6 202.5 1278.4 203.1 1278.4 203.1C1278.4 203.1 1284.1 202.5 1285.4 196.5C1286.6 190.4 1285.7 157.0 1285.7 157.0C1285.7 157.0 1285.0 151.0 1278.7 150.7C1272.3 150.4 1197.7 150.7 1197.7 150.7C1197.7 150.7 1189.0 148.9 1189.3 139.5C1189.6 130.1 1192.4 126.7 1197.7 126.4C1202.9 126.1 1280.2 127.0 1280.2 127.0C1280.2 127.0 1289.1 125.8 1289.1 120.4C1289.0 114.9 1289.1 71.6 1289.1 71.6C1289.1 71.6 1289.3 64.5 1283.4 64.6C1277.6 64.6 1153.0 64.6 1153.0 64.6Z"/><path d="M182.9 352.9C182.9 352.9 141.3 354.7 136.1 393.1L136.1 582.9C136.1 582.9 135.9 609.2 163.6 609.1C191.2 608.9 311.0 609.1 311.0 609.1C311.0 609.1 316.7 609.9 318.3 603.0C319.8 596.0 318.3 523.2 318.3 523.2C318.3 523.2 318.3 516.6 310.7 516.0C303.1 515.4 227.5 516.0 227.5 516.0C227.5 516.0 219.1 514.5 219.1 504.4C219.1 494.4 222.6 491.4 227.5 491.1C232.5 490.8 308.3 491.4 308.3 491.4C308.3 491.4 314.0 490.8 315.2 484.7C316.4 478.7 315.5 445.3 315.5 445.3C315.5 445.3 314.9 439.3 308.6 439.0C302.2 438.7 227.5 439.0 227.5 439.0C227.5 439.0 218.8 437.1 219.1 427.8C219.4 418.4 222.3 415.0 227.5 414.7C232.8 414.4 310.1 415.3 310.1 415.3C310.1 415.3 319.0 414.1 318.9 408.7C318.9 403.2 318.9 359.8 318.9 359.8C318.9 359.8 319.2 352.8 313.3 352.9C307.5 352.9 182.9 352.9 182.9 352.9Z"/><path d="M70.0 426.7C70.0 426.7 70.7 441.2 58.7 454.0C46.6 466.7 46.2 472.5 46.2 472.5C46.2 472.5 52.8 476.1 62.9 470.9C73.0 465.7 98.0 446.3 103.0 438.5C107.9 430.7 119.2 412.4 119.6 399.2C120.0 386.0 118.5 381.7 112.6 371.4C106.6 361.0 93.5 355.1 91.8 354.5C90.0 354.0 79.8 350.4 63.1 355.8C46.4 361.2 39.6 381.6 39.2 387.2C38.8 392.7 40.1 407.0 47.7 415.3C55.4 423.5 70.0 426.7 70.0 426.7Z"/><path d="M597.7 361.1L597.7 425.5C597.7 425.5 597.6 427.6 596.0 428.7C594.0 430.1 590.9 428.8 590.1 428.5C582.7 425.6 554.3 421.8 542.7 422.8C527.1 424.1 509.0 437.1 504.1 455.7C500.0 471.1 505.6 487.4 516.1 498.1C531.9 514.2 553.1 511.8 555.5 511.5C577.0 506.5 592.2 502.8 595.0 501.8C595.2 501.7 595.9 501.5 596.6 501.7C599.3 502.5 599.4 508.6 599.4 508.6L599.4 597.1C599.4 597.1 566.8 613.5 530.2 613.1C493.6 612.7 475.2 604.0 468.8 601.0C462.5 597.9 429.1 578.5 417.2 554.6C414.0 548.1 399.0 524.2 398.2 489.4C397.5 457.9 408.3 433.6 416.2 420.0C434.7 387.9 461.3 372.4 473.5 366.4C502.7 352.0 529.4 351.7 542.1 352.4C560.6 355.3 579.2 358.2 597.7 361.1Z"/><path d="M157.7 209.4C155.8 212.3 151.0 215.2 143.5 215.1C136.1 214.9 128.0 212.5 127.6 209.9C127.3 207.3 129.7 190.8 132.7 183.5C132.7 183.5 136.8 169.5 142.3 169.5C147.9 169.5 149.6 175.2 153.2 183.5C156.8 191.7 159.6 206.4 157.7 209.4ZM269.5 309.4C266.2 300.3 180.6 73.6 180.6 73.6C180.6 73.6 177.0 66.2 174.0 66.0C171.0 65.7 117.7 66.0 117.7 66.0C117.7 66.0 113.5 63.8 108.2 75.7C102.9 87.6 2.2 314.3 2.2 314.3C2.2 314.3 0.0 319.9 4.3 320.2C8.6 320.5 100.8 320.3 100.8 320.3L116.5 262.5L168.1 262.5L185.7 320.2L267.9 320.2C267.9 320.2 272.8 318.5 269.5 309.4Z"/><path d="M735.2 504.4C733.3 507.3 728.5 510.2 721.0 510.1C713.6 509.9 705.5 507.5 705.2 504.9C704.8 502.3 707.2 485.8 710.2 478.5C710.2 478.5 714.3 464.5 719.8 464.5C725.4 464.5 727.1 470.2 730.7 478.5C734.3 486.7 737.1 501.4 735.2 504.4ZM845.8 604.0C845.8 604.0 761.8 375.9 757.5 364.5C753.1 353.1 749.4 353.7 749.4 353.7C749.4 353.7 702.4 353.1 694.2 353.7C686.1 354.3 685.7 363.4 685.7 363.4L594.6 608.4C593.7 610.8 597.0 610.7 597.0 610.7C597.0 610.7 674.8 610.7 678.9 610.7C683.0 610.7 682.8 607.7 682.8 607.7C682.8 607.7 693.2 567.3 694.5 563.6C695.7 560.0 699.7 558.6 699.7 558.6L745.3 558.6C748.3 558.6 748.8 559.9 748.8 559.9C748.8 559.9 758.1 599.6 760.4 604.8C762.6 609.9 766.5 610.6 766.5 610.6C766.5 610.6 839.0 610.8 843.7 610.6C848.4 610.4 845.8 604.0 845.8 604.0Z"/><path d="M369.5 194.8C357.6 205.8 338.6 202.5 338.6 202.5L338.6 147.1C338.6 147.1 345.2 146.4 356.5 148.0C367.9 149.7 373.0 157.9 376.3 163.6C379.6 169.2 381.4 183.9 369.5 194.8ZM454.2 155.8C454.2 155.8 445.9 111.3 408.8 87.4C408.8 87.4 388.3 70.5 359.9 69.0C331.5 67.6 280.1 67.0 280.1 67.0C280.1 67.0 274.7 71.0 273.8 75.1L273.1 310.3C273.1 310.3 274.9 320.0 281.7 320.4C288.6 320.7 348.8 320.4 348.8 320.4C348.8 320.4 410.4 312.8 438.9 255.5C438.9 255.5 450.3 233.1 452.2 224.3C454.0 215.5 459.3 193.5 454.2 155.8Z"/><path d="M566.1 194.8C554.2 205.8 535.2 202.5 535.2 202.5L535.2 147.1C535.2 147.1 541.8 146.4 553.1 148.0C564.5 149.7 569.6 157.9 572.9 163.6C576.2 169.2 578.0 183.9 566.1 194.8ZM651.9 155.8C651.9 155.8 643.6 111.3 606.5 87.4C606.5 87.4 586.0 70.5 557.6 69.0C529.2 67.6 477.8 67.0 477.8 67.0C477.8 67.0 472.4 71.0 471.5 75.1L470.8 310.3C470.8 310.3 472.6 320.0 479.4 320.4C486.3 320.7 546.5 320.4 546.5 320.4C546.5 320.4 608.1 312.8 636.6 255.5C636.6 255.5 648.0 233.1 649.9 224.3C651.7 215.5 657.0 193.5 651.9 155.8Z"/><path d="M1005.4 165.0C994.2 174.3 976.4 171.5 976.4 171.5L976.4 124.7C976.4 124.7 982.6 124.1 993.2 125.5C1003.8 126.8 1008.6 133.8 1011.7 138.6C1014.8 143.4 1016.5 155.8 1005.4 165.0ZM1102.3 312.8C1097.8 308.8 1036.2 229.8 1036.2 229.8C1036.2 229.8 1030.8 223.9 1037.6 222.5C1044.4 221.1 1074.4 208.2 1084.2 186.6C1094.1 165.1 1100.4 148.4 1093.1 123.5C1093.1 123.5 1087.5 93.1 1056.6 77.1C1025.6 61.2 956.2 65.0 956.2 65.0L908.9 65.0C908.9 65.0 902.6 65.6 902.4 72.4C902.1 79.1 901.4 315.6 901.4 315.6C901.4 315.6 902.4 319.7 908.9 320.4C915.5 321.2 970.7 320.4 970.7 320.4C970.7 320.4 975.7 318.6 975.9 313.7C976.1 308.8 975.9 265.6 975.9 265.6C975.9 265.6 975.7 260.7 979.9 265.9C984.1 271.0 1017.6 319.8 1017.6 319.8L1101.4 320.8C1101.4 320.8 1106.7 316.8 1102.3 312.8Z"/><path d="M776.4 185.7C761.4 185.7 749.3 173.4 749.3 158.2C749.3 142.9 761.4 130.6 776.4 130.6C791.3 130.6 803.4 142.9 803.4 158.2C803.4 173.4 791.3 185.7 776.4 185.7ZM860.2 98.5C841.4 77.6 819.0 69.2 807.7 65.8C796.1 62.7 786.1 61.9 779.0 61.7C769.4 61.5 740.9 61.2 713.5 79.4C704.5 85.4 698.1 91.7 694.0 96.3C685.3 107.0 672.5 125.7 665.3 152.0C655.1 189.4 662.0 220.8 666.0 235.0C669.7 244.0 686.1 281.7 728.2 300.8C755.8 313.4 781.2 311.8 792.9 310.3C796.4 309.7 799.9 309.1 803.4 308.4C814.7 304.4 832.1 296.6 848.6 281.0C887.4 244.3 889.0 194.8 889.0 182.5C889.0 168.8 889.0 130.4 860.2 98.5Z"/><path d="M1149.3 504.4C1147.4 507.3 1142.6 510.2 1135.2 510.1C1127.7 509.9 1119.6 507.5 1119.3 504.9C1118.9 502.3 1121.4 485.8 1124.3 478.5C1124.3 478.5 1128.4 464.5 1134.0 464.5C1139.5 464.5 1141.2 470.2 1144.8 478.5C1148.5 486.7 1151.2 501.4 1149.3 504.4ZM1273.1 603.3C1273.1 603.3 1175.6 376.6 1171.3 365.1C1166.9 353.7 1163.2 354.3 1163.2 354.3C1163.2 354.3 1116.2 353.7 1108.0 354.3C1099.9 354.9 1099.5 364.0 1099.5 364.0L1004.2 606.5C1004.1 611.3 1009.2 611.3 1009.2 611.3C1009.2 611.3 1088.6 611.3 1092.7 611.3C1096.8 611.3 1096.6 608.4 1096.6 608.4C1096.6 608.4 1107.0 567.9 1108.2 564.3C1109.5 560.7 1113.4 559.2 1113.4 559.2L1159.1 559.2C1162.1 559.2 1162.6 560.5 1162.6 560.5C1162.6 560.5 1171.9 600.2 1174.2 605.4C1176.4 610.6 1180.2 611.2 1180.2 611.2C1180.2 611.2 1262.5 611.3 1267.2 611.3C1275.3 611.3 1273.1 603.3 1273.1 603.3Z"/><path d="M985.2 354.0C985.2 354.0 993.4 353.5 994.3 362.3C995.1 371.0 994.3 416.3 994.3 416.3C994.3 416.3 995.0 419.1 993.5 420.7C992.3 422.0 990.5 422.0 990.0 422.0C985.5 422.1 958.8 425.3 953.8 435.6C950.7 442.1 956.6 451.0 957.4 452.2C960.7 457.2 965.2 459.5 966.9 460.4C982.3 468.6 998.7 484.4 1004.2 492.3C1006.4 495.5 1018.8 515.6 1016.9 535.2C1015.1 554.8 1011.4 572.8 999.9 583.1C988.5 593.5 971.5 610.5 940.2 612.3C909.0 614.2 861.1 609.8 845.8 604.0C845.8 604.0 839.2 591.8 839.8 567.6C840.4 543.3 839.8 527.6 839.8 527.6C839.8 527.6 837.8 520.4 848.3 520.2C858.8 520.1 863.4 521.3 871.0 521.0C893.6 520.2 894.2 511.2 895.1 509.9C895.4 509.3 896.8 504.6 894.8 499.3C893.4 495.6 891.0 493.3 889.7 492.1C884.1 487.1 872.0 478.0 855.7 467.2C851.4 463.6 837.3 451.3 833.3 430.2C827.8 400.7 846.8 379.1 849.4 376.0C854.6 369.9 873.9 353.4 892.7 354.0C906.4 354.5 985.2 354.0 985.2 354.0Z"/></g></svg></h1>
+    <p class="concept">
+      Il caffè che sale, la tazzina sul tavolo, una porta che resta aperta. A Napoli la casa si riconosce prima di tutto dal profumo.<br><br>
+      Un caffè, mille modi di sentirsi a casa. Qual è il tuo?<br><br>
+      Raccontaci cos'è per te l'addòre 'e casa: lo stamperemo su carta.
+    </p>
+    <div class="strip">
+    <div class="card">
+      <div class="ultimo" id="ultimo">
+        <div class="ultimo-label">
+          <span class="ultimo-quando" id="ultimoQuando"></span>
+        </div>
+        <div class="ultimo-testo" id="ultimoTesto"></div>
+      </div>
+
+      <div class="prossimo-label">PER TE, L'ADDÒRE 'E CASA È:</div>
+      <textarea id="testo" maxlength="100" placeholder="Il sugo della domenica, la voce di mia nonna..."></textarea>
+      <div class="contatore" id="contatore">0/100</div>
+      <div class="binario-anteprima" id="anteprimaBinaria" hidden>
+        <div class="binario-anteprima-titolo">IL TUO MESSAGGIO / BINARIO</div>
+        <div class="binario-griglia" id="grigliaAnteprima" role="img"></div>
+        <div class="binario-info" id="infoAnteprima"></div>
+      </div>
+      <button id="invia">Stampa</button>
+      <div id="status" class="status"></div>
+    </div>
+    <div class="footer-riga">STAMPATO SU CARTA</div>
+    </div>
+  </div>
+
+  <section class="esperienza-camera" aria-labelledby="titoloCamera">
+    <button class="telecamera-btn" id="attivaTelecamera" type="button" aria-expanded="false" aria-controls="pannelloTelecamera">
+      <span class="telecamera-btn-numero" aria-hidden="true">01</span>
+      <span class="telecamera-btn-copy">
+        <span class="telecamera-btn-titolo" id="etichettaCamera">Guarda il codice binario</span>
+        <span class="telecamera-btn-descrizione">i messaggi diventano bit, in diretta dalla telecamera</span>
+      </span>
+      <span class="telecamera-btn-freccia" aria-hidden="true">→</span>
+    </button>
+    <div class="camera-intestazione" id="introduzioneCamera" hidden>
+      <h2 class="camera-titolo" id="titoloCamera">UTOPIA 01</h2>
+      <p class="camera-intro">La traduzione in bit dell'immagine. Gli stessi bit sono la traduzione dei pensieri lasciati da chi è passato da qui prima di te.</p>
+    </div>
+    <div class="telecamera-pannello" id="pannelloTelecamera" hidden>
+      <div class="telecamera-stadio">
+        <div>
+          <div class="telecamera-vista-titolo"><span>01 / RIPRESA</span><span>DAL VIVO</span></div>
+          <video class="telecamera-video ribaltata" id="videoTelecamera" autoplay muted playsinline></video>
+        </div>
+        <div>
+          <div class="telecamera-vista-titolo"><span>02 / TRADUZIONE</span><span>16 × 16</span></div>
+          <div class="binario-griglia telecamera-griglia" id="grigliaTelecamera" role="img" aria-label="Sagoma dalla telecamera, tradotta in bit reali dei messaggi"></div>
+        </div>
+      </div>
+      <div class="telecamera-comandi">
+        <p id="statoTelecamera" aria-live="polite">IN ATTESA DELLA TELECAMERA</p>
+        <div class="telecamera-controlli">
+          <label class="telecamera-soglia">SENSIBILITÀ <input id="sogliaTelecamera" type="range" min="40" max="220" value="130" aria-label="Soglia tra zone chiare e scure"></label>
+          <button class="telecamera-orientamento" id="orientamentoTelecamera" type="button">↔ CAMBIA ORIENTAMENTO</button>
+        </div>
+      </div>
+      <canvas id="canvasTelecamera" width="16" height="16" hidden></canvas>
+    </div>
+  </section>
+
+  <div class="storico">
+    <div class="storico-titolo">MESSAGGI PRECEDENTI</div>
+    <div class="storico-toggle">
+      <button class="toggle-btn" id="toggleRotolo" data-vista="rotolo">ROTOLO</button>
+      <button class="toggle-btn attivo" id="toggleLista" data-vista="lista">LISTA</button>
+      <button class="toggle-btn" id="toggleBinario" data-vista="binario">BINARIO</button>
+    </div>
+
+    <div class="storico-vista" id="vistaRotolo" hidden>
+      <div class="ultimo-verticale-wrap">
+        <div class="ultimo-verticale" id="storicoRotolo"></div>
+      </div>
+    </div>
+
+    <div class="storico-vista" id="vistaLista">
+      <div id="storicoListaBox"></div>
+    </div>
+
+    <div class="storico-vista" id="vistaBinario" hidden>
+      <div class="binario-legenda">0 = bianco · 1 = rosso · 8 bit per byte UTF-8</div>
+      <div id="storicoBinario"></div>
+    </div>
+  </div>
+
+  <button class="torna-su" id="tornaSu" aria-label="Torna su">↑</button>
+
+  <div class="contametri" id="contametri">
+    <span class="contametri-etichetta">CARTA STAMPATA</span>
+    <span class="contametri-valore" id="contametriValore">0,00</span><span class="contametri-unita">m</span>
+  </div>
+
+  <script>
+    // Invio e storico passano da qui: lo storico mostra solo i messaggi di
+    // Addòre 'e casa. I like restano sull'API condivisa di mondoarotoli.
+    const API_URL = '/addoreecasa/api';
+    const API_LIKE = '/mondoarotoli/api';
+
+    // --- flusso di bit reale per la griglia della telecamera: le cifre non
+    // sono generate dalla luminosità, sono i bit veri dei messaggi scritti
+    // dalle persone. La luminosità decide solo il colore di ogni casella. ---
+    const BIT_DI_ESEMPIO = // usato solo finché non arriva il primo messaggio vero
+      Array.from(new TextEncoder().encode('il mondo a rotoli'))
+        .map(b => b.toString(2).padStart(8, '0')).join('');
+    let flussoBit = BIT_DI_ESEMPIO;
+    let scartoGlobale = 0;
+    setInterval(() => { scartoGlobale++; }, 200);
+
+    function testoInBit(testo) {
+      return Array.from(new TextEncoder().encode(testo))
+        .map(b => b.toString(2).padStart(8, '0')).join('');
+    }
+
+    async function aggiornaFlussoBit() {
+      try {
+        const risposta = await fetch(`${API_URL}/history.php?limit=30&offset=0`);
+        if (!risposta.ok) return;
+        const dati = await risposta.json();
+        const messaggi = dati.messaggi || [];
+        if (messaggi.length > 0) {
+          flussoBit = messaggi.map(m => testoInBit(m.text)).join('00000000');
+        }
+      } catch (errore) {
+        // Se l'hosting non risponde, restiamo sul flusso di esempio
+      }
+    }
+
+    aggiornaFlussoBit();
+    setInterval(aggiornaFlussoBit, 5000);
+
+    function cifraPerCella(indiceCella) {
+      return flussoBit[(indiceCella + scartoGlobale) % flussoBit.length];
+    }
+
+    const textarea = document.getElementById('testo');
+    const bottone = document.getElementById('invia');
+    const status = document.getElementById('status');
+    const ultimoBox = document.getElementById('ultimo');
+    const ultimoTesto = document.getElementById('ultimoTesto');
+    const ultimoQuando = document.getElementById('ultimoQuando');
+    const contatore = document.getElementById('contatore');
+    const anteprimaBinaria = document.getElementById('anteprimaBinaria');
+    const grigliaAnteprima = document.getElementById('grigliaAnteprima');
+    const infoAnteprima = document.getElementById('infoAnteprima');
+    const attivaTelecamera = document.getElementById('attivaTelecamera');
+    const etichettaCamera = document.getElementById('etichettaCamera');
+    const introduzioneCamera = document.getElementById('introduzioneCamera');
+    const pannelloTelecamera = document.getElementById('pannelloTelecamera');
+    const grigliaTelecamera = document.getElementById('grigliaTelecamera');
+    const videoTelecamera = document.getElementById('videoTelecamera');
+    const orientamentoTelecamera = document.getElementById('orientamentoTelecamera');
+    const sogliaTelecamera = document.getElementById('sogliaTelecamera');
+    const statoTelecamera = document.getElementById('statoTelecamera');
+    const canvasTelecamera = document.getElementById('canvasTelecamera');
+    const storicoRotolo = document.getElementById('storicoRotolo');
+    const storicoListaBox = document.getElementById('storicoListaBox');
+    const storicoBinario = document.getElementById('storicoBinario');
+    const toggleRotolo = document.getElementById('toggleRotolo');
+    const toggleLista = document.getElementById('toggleLista');
+    const toggleBinario = document.getElementById('toggleBinario');
+    const vistaRotolo = document.getElementById('vistaRotolo');
+    const vistaLista = document.getElementById('vistaLista');
+    const vistaBinario = document.getElementById('vistaBinario');
+    const contametri = document.getElementById('contametri');
+    const contametriValore = document.getElementById('contametriValore');
+
+    const viste = {
+      rotolo: [vistaRotolo, toggleRotolo],
+      lista: [vistaLista, toggleLista],
+      binario: [vistaBinario, toggleBinario]
+    };
+
+    Object.entries(viste).forEach(([nome, [, pulsante]]) => {
+      pulsante.addEventListener('click', () => {
+        Object.entries(viste).forEach(([vista, [contenuto, bottoneVista]]) => {
+          contenuto.hidden = vista !== nome;
+          bottoneVista.classList.toggle('attivo', vista === nome);
+        });
+        aggiornaContametri();
+      });
+    });
+
+    // Altezza reale di un carattere sul rotolo fisico: FONT_SIZE=165 in
+    // printer.py corrisponde a "circa 2.6cm di altezza lettere" (vedi
+    // commento nel codice del backend) — usiamo lo stesso valore qui per
+    // far corrispondere i metri mostrati a quanta carta verrebbe stampata.
+    const CM_PER_CARATTERE = 2.6;
+    // Intestazione "PROMPT:" + spazio vuoto tra un messaggio e il successivo
+    // (RIGHE_SEPARAZIONE in printer.py): stima approssimativa in cm.
+    const CM_EXTRA_PER_MESSAGGIO = 6;
+
+    // Percorre le voci della vista rotolo e assegna a ciascuna l'intervallo
+    // cumulativo (in cm) che occuperebbe sul rotolo fisico, così lo scroll
+    // può calcolare "a che punto del rotolo" si trova il visitatore.
+    function ricalcolaMetriRotolo() {
+      let cm = 0;
+      Array.from(storicoRotolo.children).forEach(el => {
+        if (!el.classList.contains('voce-verticale-wrap')) return;
+        const testoEl = el.querySelector('.ultimo-verticale-testo');
+        const lunghezza = testoEl ? testoEl.textContent.length : 0;
+        el.dataset.cmInizio = cm;
+        cm += lunghezza * CM_PER_CARATTERE + CM_EXTRA_PER_MESSAGGIO;
+        el.dataset.cmFine = cm;
+      });
+    }
+
+    let aggiornamentoMetriInCorso = false;
+    function aggiornaContametri() {
+      if (aggiornamentoMetriInCorso) return;
+      aggiornamentoMetriInCorso = true;
+
+      requestAnimationFrame(() => {
+        aggiornamentoMetriInCorso = false;
+
+        if (vistaRotolo.hidden) {
+          contametri.classList.remove('visibile');
+          return;
+        }
+
+        const voci = Array.from(storicoRotolo.children).filter(el =>
+          el.classList.contains('voce-verticale-wrap')
+        );
+
+        if (voci.length === 0) {
+          contametri.classList.remove('visibile');
+          return;
+        }
+
+        const riferimentoY = window.innerHeight / 2;
+        const vocePrima = voci[0];
+        const voceUltima = voci[voci.length - 1];
+        const rectPrima = vocePrima.getBoundingClientRect();
+        const rectUltima = voceUltima.getBoundingClientRect();
+
+        if (rectUltima.bottom < 0 || rectPrima.top > window.innerHeight) {
+          contametri.classList.remove('visibile');
+          return;
+        }
+
+        let cm = null;
+        for (const voce of voci) {
+          const rect = voce.getBoundingClientRect();
+          if (rect.top <= riferimentoY && rect.bottom >= riferimentoY) {
+            const frazione = Math.min(1, Math.max(0, (riferimentoY - rect.top) / (rect.bottom - rect.top)));
+            const cmInizio = parseFloat(voce.dataset.cmInizio);
+            const cmFine = parseFloat(voce.dataset.cmFine);
+            cm = cmInizio + frazione * (cmFine - cmInizio);
+            break;
+          }
+        }
+
+        if (cm === null) {
+          if (riferimentoY < rectPrima.top) {
+            cm = 0;
+          } else if (riferimentoY > rectUltima.bottom) {
+            cm = parseFloat(voceUltima.dataset.cmFine);
+          } else {
+            contametri.classList.add('visibile');
+            return; // tra due voci (nel gap): lascia il valore mostrato finora
+          }
+        }
+
+        contametriValore.textContent = (cm / 100).toLocaleString('it-IT', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        contametri.classList.add('visibile');
+      });
+    }
+
+    window.addEventListener('scroll', aggiornaContametri);
+
+    function aggiornaContatore() {
+      const n = textarea.value.length;
+      contatore.textContent = `${n}/100`;
+      contatore.classList.toggle('limite', n >= 100);
+      const testo = textarea.value.trim();
+      anteprimaBinaria.hidden = !testo;
+      if (testo) {
+        const byte = creaGrigliaBinaria(testo, grigliaAnteprima);
+        grigliaAnteprima.setAttribute('aria-label', `Anteprima binaria UTF-8 di ${byte.length} byte: ${Array.from(byte, valore => valore.toString(2).padStart(8, '0')).join(' ')}`);
+        infoAnteprima.textContent = `${byte.length * 8} BIT  ·  ${byte.length} BYTE UTF-8  ·  0 BIANCO / 1 ROSSO`;
+      } else {
+        grigliaAnteprima.replaceChildren();
+        grigliaAnteprima.removeAttribute('aria-label');
+      }
+    }
+
+    textarea.addEventListener('input', aggiornaContatore);
+
+    function tempoFa(iso) {
+      const diffMs = Date.now() - new Date(iso).getTime();
+      const min = Math.floor(diffMs / 60000);
+      if (min < 1) return 'proprio ora';
+      if (min < 60) return `${min} min fa`;
+      const ore = Math.floor(min / 60);
+      if (ore < 24) return `${ore} h fa`;
+      return `${Math.floor(ore / 24)} g fa`;
+    }
+
+    // Costruisce il testo verticale carattere-per-carattere usando solo nodi
+    // DOM (createTextNode + <br>), mai innerHTML/concatenazione di stringhe:
+    // il testo arriva da input utente via API e non va mai trattato come HTML.
+    function creaTestoVerticale(testo) {
+      const contenitore = document.createElement('div');
+      contenitore.className = 'ultimo-verticale-testo';
+      const caratteri = Array.from(testo);
+      caratteri.forEach((carattere, indice) => {
+        contenitore.appendChild(document.createTextNode(carattere));
+        if (indice < caratteri.length - 1) {
+          contenitore.appendChild(document.createElement('br'));
+        }
+      });
+      return contenitore;
+    }
+
+    const CHIAVE_LIKE = 'txtinstallazione_liked_ids';
+
+    function leggiIdLikeati() {
+      try {
+        return JSON.parse(localStorage.getItem(CHIAVE_LIKE)) || [];
+      } catch (errore) {
+        return [];
+      }
+    }
+
+    function salvaIdLikeato(id) {
+      try {
+        const ids = leggiIdLikeati();
+        if (!ids.includes(id)) {
+          ids.push(id);
+          localStorage.setItem(CHIAVE_LIKE, JSON.stringify(ids));
+        }
+      } catch (errore) {
+        // localStorage non disponibile: il like funziona comunque,
+        // solo non ricorda cosa hai già messo like tra una visita e l'altra
+      }
+    }
+
+    // Solo aggiunta, nessun "togli like": una volta messo like da questo
+    // browser, il cuoricino resta attivo e non manda più richieste per
+    // quello stesso messaggio.
+    async function gestisciLike(msg, etichette) {
+      if (!msg.id || leggiIdLikeati().includes(msg.id)) return;
+
+      try {
+        const risposta = await fetch(`${API_LIKE}/like.php`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: msg.id })
+        });
+        if (!risposta.ok) return;
+        const dati = await risposta.json();
+
+        msg.likes = dati.likes;
+        etichette.forEach(el => {
+          el.textContent = `♥ ${msg.likes}`;
+          el.classList.add('attivo');
+        });
+
+        salvaIdLikeato(msg.id);
+      } catch (errore) {
+        // se non arriva, il messaggio resta comunque visibile e usabile
+      }
+    }
+
+    const ICONA_AEREOPLANINO =
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>';
+
+    function costruisciUrlWhatsApp(testo) {
+      const messaggioCondiviso = `"${testo}"\n\n— Addòre \'e casa\nhttps://cuoredinapoli.net/addoreecasa`;
+      return `https://wa.me/?text=${encodeURIComponent(messaggioCondiviso)}`;
+    }
+
+    function creaGrigliaDaByte(byte, griglia) {
+      griglia.replaceChildren();
+      for (const valore of byte) {
+        const gruppo = document.createElement('div');
+        gruppo.className = 'binario-byte';
+        for (let bit = 7; bit >= 0; bit--) {
+          const cella = document.createElement('span');
+          const cifra = (valore >> bit) & 1;
+          cella.className = 'binario-bit' + (cifra ? ' uno' : '');
+          cella.textContent = cifra;
+          gruppo.appendChild(cella);
+        }
+        griglia.appendChild(gruppo);
+      }
+      return byte;
+    }
+
+    function creaGrigliaBinaria(testo, griglia) {
+      return creaGrigliaDaByte(new TextEncoder().encode(testo), griglia);
+    }
+
+    // --- telecamera: la sagoma (colore di ogni casella) viene dalla
+    // luminosità dell'inquadratura; la CIFRA mostrata viene invece dal
+    // flusso di bit reale dei messaggi (cifraPerCella, sopra) — le due cose
+    // sono indipendenti apposta. ---
+    const contestoTelecamera = canvasTelecamera.getContext('2d', { willReadFrequently: true });
+    const celleTelecamera = Array.from({ length: 256 }, () => {
+      const cella = document.createElement('span');
+      cella.className = 'binario-bit';
+      cella.textContent = '0';
+      grigliaTelecamera.appendChild(cella);
+      return cella;
+    });
+    let flussoTelecamera = null;
+    let ultimoFrameTelecamera = 0;
+    let ribaltaTelecamera = true;
+
+    orientamentoTelecamera.addEventListener('click', () => {
+      ribaltaTelecamera = !ribaltaTelecamera;
+      videoTelecamera.classList.toggle('ribaltata', ribaltaTelecamera);
+    });
+
+    function fermaTelecamera() {
+      flussoTelecamera?.getTracks().forEach(traccia => traccia.stop());
+      flussoTelecamera = null;
+      videoTelecamera.srcObject = null;
+      pannelloTelecamera.hidden = true;
+      introduzioneCamera.hidden = true;
+      attivaTelecamera.setAttribute('aria-expanded', 'false');
+      statoTelecamera.textContent = 'IN ATTESA DELLA TELECAMERA';
+      etichettaCamera.textContent = 'Guarda il codice binario';
+    }
+
+    function aggiornaTelecamera(tempo) {
+      if (!flussoTelecamera) return;
+      if (tempo - ultimoFrameTelecamera >= 120 && videoTelecamera.readyState >= 2) {
+        ultimoFrameTelecamera = tempo;
+        const larghezza = videoTelecamera.videoWidth;
+        const altezza = videoTelecamera.videoHeight;
+        const lato = Math.min(larghezza, altezza);
+        contestoTelecamera.save();
+        if (ribaltaTelecamera) {
+          contestoTelecamera.translate(16, 0);
+          contestoTelecamera.scale(-1, 1);
+        }
+        contestoTelecamera.drawImage(videoTelecamera, (larghezza - lato) / 2, (altezza - lato) / 2, lato, lato, 0, 0, 16, 16);
+        contestoTelecamera.restore();
+        const pixel = contestoTelecamera.getImageData(0, 0, 16, 16).data;
+        const soglia = Number(sogliaTelecamera.value);
+        for (let i = 0; i < 256; i++) {
+          const luce = 0.2126 * pixel[i * 4] + 0.7152 * pixel[i * 4 + 1] + 0.0722 * pixel[i * 4 + 2];
+          celleTelecamera[i].classList.toggle('uno', luce < soglia);
+          celleTelecamera[i].textContent = cifraPerCella(i);
+        }
+        statoTelecamera.textContent = 'IN DIRETTA';
+      }
+      if (flussoTelecamera) requestAnimationFrame(aggiornaTelecamera);
+    }
+
+    attivaTelecamera.addEventListener('click', async () => {
+      if (flussoTelecamera) {
+        fermaTelecamera();
+        return;
+      }
+      attivaTelecamera.disabled = true;
+      try {
+        const flusso = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        flussoTelecamera = flusso;
+        videoTelecamera.srcObject = flusso;
+        await videoTelecamera.play();
+        pannelloTelecamera.hidden = false;
+        introduzioneCamera.hidden = false;
+        attivaTelecamera.setAttribute('aria-expanded', 'true');
+        etichettaCamera.textContent = 'Chiudi la telecamera';
+        ultimoFrameTelecamera = 0;
+        requestAnimationFrame(aggiornaTelecamera);
+      } catch (errore) {
+        fermaTelecamera();
+        mostraStatus('Telecamera non disponibile: controlla il permesso nel browser e usa localhost o HTTPS.', 'error');
+      } finally {
+        attivaTelecamera.disabled = false;
+      }
+    });
+
+    window.addEventListener('pagehide', fermaTelecamera);
+
+    function creaVoceBinaria(msg) {
+      const scheda = document.createElement('article');
+      scheda.className = 'voce-binaria';
+
+      const intestazione = document.createElement('div');
+      intestazione.className = 'voce-label';
+      const quando = document.createElement('span');
+      quando.className = 'voce-quando';
+      quando.textContent = tempoFa(msg.created_at);
+      intestazione.append(quando);
+
+      const griglia = document.createElement('div');
+      griglia.className = 'binario-griglia';
+      griglia.setAttribute('role', 'img');
+      const byte = creaGrigliaBinaria(msg.text, griglia);
+      griglia.setAttribute('aria-label', `Rappresentazione binaria UTF-8 di ${byte.length} byte; usa Mostra testo per leggere il messaggio`);
+
+      const info = document.createElement('div');
+      info.className = 'binario-info';
+      info.textContent = `${byte.length * 8} BIT · ${byte.length} BYTE UTF-8`;
+      const dettagli = document.createElement('details');
+      dettagli.className = 'binario-testo';
+      const mostra = document.createElement('summary');
+      mostra.textContent = 'MOSTRA TESTO';
+      const testo = document.createElement('p');
+      testo.textContent = msg.text;
+      dettagli.append(mostra, testo);
+      scheda.append(intestazione, griglia, info, dettagli);
+      return scheda;
+    }
+
+    // Crea le tre rappresentazioni dello stesso messaggio (rotolo, lista e binario),
+    // collegate allo stesso like: un doppio click su una delle due aggiorna anche l'altra.
+    function creaVoceMessaggio(msg) {
+      const likeIniziali = msg.likes || 0;
+      const giaLikeato = msg.id && leggiIdLikeati().includes(msg.id);
+
+      const wrapVerticale = document.createElement('div');
+      wrapVerticale.className = 'voce-verticale-wrap';
+      const testoVerticale = creaTestoVerticale(msg.text);
+      const likeVerticale = document.createElement('div');
+      likeVerticale.className = 'like-verticale' + (giaLikeato ? ' attivo' : '');
+      likeVerticale.textContent = `♥ ${likeIniziali}`;
+      const condividiVerticale = document.createElement('a');
+      condividiVerticale.className = 'condividi-btn';
+      condividiVerticale.href = costruisciUrlWhatsApp(msg.text);
+      condividiVerticale.target = '_blank';
+      condividiVerticale.rel = 'noopener noreferrer';
+      condividiVerticale.innerHTML = ICONA_AEREOPLANINO;
+      condividiVerticale.setAttribute('aria-label', 'Condividi su WhatsApp');
+      condividiVerticale.addEventListener('click', e => e.stopPropagation());
+      wrapVerticale.appendChild(testoVerticale);
+      wrapVerticale.appendChild(likeVerticale);
+      wrapVerticale.appendChild(condividiVerticale);
+
+      const voceOrizzontale = document.createElement('div');
+      voceOrizzontale.className = 'voce-storico';
+      voceOrizzontale.innerHTML = `
+        <div class="voce-label">
+          <span class="voce-quando"></span>
+        </div>
+        <div class="voce-testo"></div>
+        <div class="voce-azioni">
+          <span class="voce-like${giaLikeato ? ' attivo' : ''}">♥ ${likeIniziali}</span>
+          <a class="condividi-btn" href="${costruisciUrlWhatsApp(msg.text)}" target="_blank" rel="noopener noreferrer" aria-label="Condividi su WhatsApp">${ICONA_AEREOPLANINO}</a>
+        </div>
+      `;
+      voceOrizzontale.querySelector('.voce-quando').textContent = tempoFa(msg.created_at);
+      voceOrizzontale.querySelector('.voce-testo').textContent = msg.text;
+      const likeOrizzontale = voceOrizzontale.querySelector('.voce-like');
+      voceOrizzontale.querySelector('.condividi-btn').addEventListener('click', e => e.stopPropagation());
+
+      const etichetteLike = [likeVerticale, likeOrizzontale];
+      const alDoppioClick = () => gestisciLike(msg, etichetteLike);
+      wrapVerticale.addEventListener('dblclick', alDoppioClick);
+      voceOrizzontale.addEventListener('dblclick', alDoppioClick);
+
+      // Il cuoricino da solo risponde anche al singolo click, senza dover
+      // fare doppio click su tutta la scheda.
+      const alClickCuore = e => {
+        e.stopPropagation();
+        gestisciLike(msg, etichetteLike);
+      };
+      likeVerticale.addEventListener('click', alClickCuore);
+      likeOrizzontale.addEventListener('click', alClickCuore);
+
+      return { verticale: wrapVerticale, orizzontale: voceOrizzontale, binaria: creaVoceBinaria(msg) };
+    }
+
+    let offsetStorico = 0;
+    const BATCH_STORICO = 5;
+    let caricamentoInCorso = false;
+    let tuttoCaricato = false;
+
+    async function caricaBatchStorico() {
+      if (caricamentoInCorso || tuttoCaricato) return;
+      caricamentoInCorso = true;
+      let riuscito = false;
+
+      try {
+        const risposta = await fetch(`${API_URL}/history.php?limit=${BATCH_STORICO}&offset=${offsetStorico}`);
+        if (!risposta.ok) return;
+        const dati = await risposta.json();
+        const messaggi = dati.messaggi || [];
+
+        if (offsetStorico === 0) {
+          storicoRotolo.innerHTML = '';
+          storicoListaBox.innerHTML = '';
+          storicoBinario.replaceChildren();
+          const primo = messaggi[0];
+          if (primo) {
+            ultimoTesto.textContent = primo.text;
+            ultimoQuando.textContent = tempoFa(primo.created_at);
+            ultimoBox.classList.add('visibile');
+          } else {
+            storicoRotolo.innerHTML = '<div class="storico-vuoto">Nessun messaggio ancora.</div>';
+            storicoListaBox.innerHTML = '<div class="storico-vuoto">Nessun messaggio ancora.</div>';
+            storicoBinario.innerHTML = '<div class="storico-vuoto">Nessun messaggio ancora.</div>';
+          }
+        }
+
+        messaggi.forEach(m => {
+          const voce = creaVoceMessaggio(m);
+          storicoRotolo.appendChild(voce.verticale);
+          storicoListaBox.appendChild(voce.orizzontale);
+          storicoBinario.appendChild(voce.binaria);
+        });
+
+        offsetStorico += messaggi.length;
+        if (messaggi.length < BATCH_STORICO) {
+          tuttoCaricato = true;
+        }
+
+        ricalcolaMetriRotolo();
+        aggiornaContametri();
+        riuscito = true;
+      } catch (errore) {
+        // Se non arriva, il sito resta comunque perfettamente utilizzabile
+      } finally {
+        caricamentoInCorso = false;
+      }
+
+      // Se il contenuto caricato finora non riempie la finestra, non c'è
+      // scrollbar: l'evento "scroll" da cui dipende il caricamento dei
+      // messaggi successivi non scatterebbe mai. Continuiamo a caricare
+      // finché la pagina non diventa scrollabile o lo storico finisce.
+      if (riuscito && !tuttoCaricato && document.body.offsetHeight <= window.innerHeight) {
+        caricaBatchStorico();
+      }
+    }
+
+    caricaBatchStorico();
+
+    const tornaSu = document.getElementById('tornaSu');
+    window.addEventListener('scroll', () => {
+      tornaSu.classList.toggle('visibile', window.scrollY > 400);
+
+      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 400) {
+        caricaBatchStorico();
+      }
+    });
+    tornaSu.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    bottone.addEventListener('click', async () => {
+      const testo = textarea.value.trim();
+
+      if (!testo) {
+        mostraStatus('Scrivi qualcosa prima di stampare.', 'error');
+        return;
+      }
+
+      bottone.disabled = true;
+      bottone.textContent = 'Stampa in corso...';
+
+      try {
+        const risposta = await fetch(`${API_URL}/message.php`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: testo })
+        });
+
+        if (risposta.status === 429) {
+          mostraStatus('Hai inviato troppi messaggi. Riprova tra qualche minuto.', 'error');
+          return;
+        }
+
+        if (!risposta.ok) {
+          throw new Error('Errore del server');
+        }
+
+        const dati = await risposta.json();
+
+        mostraStatus('Messaggio inviato: uscirà stampato a breve.', 'success');
+        textarea.value = '';
+        aggiornaContatore();
+
+        ultimoTesto.textContent = testo;
+        ultimoQuando.textContent = 'proprio ora';
+        ultimoBox.classList.add('visibile');
+
+        storicoRotolo.querySelector('.storico-vuoto')?.remove();
+        storicoListaBox.querySelector('.storico-vuoto')?.remove();
+        storicoBinario.querySelector('.storico-vuoto')?.remove();
+
+        // Appena inviato il messaggio è ancora "pending" (non stampato):
+        // il like sarà disponibile solo dopo che risulterà "delivered".
+        const voce = creaVoceMessaggio({ id: dati.id, text: testo, created_at: new Date().toISOString(), likes: 0 });
+        storicoRotolo.prepend(voce.verticale);
+        storicoListaBox.prepend(voce.orizzontale);
+        storicoBinario.prepend(voce.binaria);
+
+        ricalcolaMetriRotolo();
+        aggiornaContametri();
+      } catch (errore) {
+        mostraStatus('Errore durante l\'invio. Riprova.', 'error');
+      } finally {
+        bottone.disabled = false;
+        bottone.textContent = 'Stampa';
+      }
+    });
+
+    function mostraStatus(messaggio, tipo) {
+      status.textContent = messaggio;
+      status.className = `status ${tipo}`;
+      setTimeout(() => {
+        status.className = 'status';
+      }, 4000);
+    }
+  </script>
+</body>
+</html>

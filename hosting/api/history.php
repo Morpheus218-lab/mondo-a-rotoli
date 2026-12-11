@@ -7,6 +7,11 @@ header('Content-Type: application/json');
 
 $db = get_db();
 
+// Endpoint pubblico e in sola lettura: consente la lettura anche dagli
+// schermi dell'installazione Complexus, ospitati su un'origine diversa
+// (Raspberry Pi dedicati, non sullo stesso dominio del sito).
+header('Access-Control-Allow-Origin: *');
+
 $limit = isset($_GET['limit']) ? (int) $_GET['limit'] : 10;
 $offset = isset($_GET['offset']) ? (int) $_GET['offset'] : 0;
 
