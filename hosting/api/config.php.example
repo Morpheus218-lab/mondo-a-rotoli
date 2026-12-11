@@ -12,4 +12,11 @@ return [
     'rate_limit_finestra_minuti' => 2,
     'rate_limit_max_like' => 30,
     'rate_limit_finestra_like_minuti' => 2,
+    // Parete (parete.php): le frasi che contengono una di queste parole non
+    // vengono proiettate. Il filtro ignora maiuscole, accenti, spazi in mezzo
+    // e numeri al posto delle lettere (c4zz0). Una parola trova anche le sue
+    // varianti che iniziano così (es. "stronz" → stronzo, stronza, stronzate).
+    'parete_parole_vietate' => [
+        // 'parola1', 'parola2',
+    ],
 ];
