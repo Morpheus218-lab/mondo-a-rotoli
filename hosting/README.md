@@ -105,6 +105,31 @@ passo 1 farebbe assorbire silenziosamente quei messaggi nella baseline di
 qualcuno di loro, che quindi non li stamperebbe mai (restano comunque
 visibili online, essendo `delivered`).
 
+## Migrazione: messaggi separati per Addòre 'e casa
+
+Il form `frontend/addoreecasa/` ha la sua cartella `api/`, che riusa
+`mondoarotoli/api/db.php`: segna i propri messaggi e mostra solo quelli,
+subito e anche se non ancora stampati (quindi senza alcun controllo prima
+della pubblicazione). Il like funziona solo dopo la stampa.
+
+Ogni messaggio di Addòre 'e casa viene anche inoltrato, dal server, al form
+`consulta` dell'Accademia (`INOLTRO_URL` in
+`frontend/addoreecasa/api/message.php`), che lo passa alla sua stampante.
+L'inoltro usa l'invio pubblico di consulta, senza API key, e non blocca mai
+il visitatore: se consulta non risponde o applica il suo limite per IP (che
+qui è l'IP del nostro server, condiviso da tutti i visitatori), il messaggio
+resta salvato e stampato da noi e l'errore finisce nel log PHP. Per
+disattivarlo, imposta `INOLTRO_URL` a `''`.
+Gli altri form e le stampanti continuano a usare `mondoarotoli/api/` senza
+modifiche, quindi i messaggi di Addòre 'e casa vengono stampati e compaiono
+anche nei loro storici. Prima di caricare la cartella, esegui una volta:
+
+```sql
+ALTER TABLE messaggi ADD COLUMN origine VARCHAR(32) NOT NULL DEFAULT 'mondoarotoli';
+
+CREATE INDEX idx_messaggi_origine_created_at ON messaggi (origine, created_at);
+```
+
 ## Checklist di test manuale end-to-end
 
 Dopo il deploy, verifica nell'ordine (sostituendo l'URL con quello reale):

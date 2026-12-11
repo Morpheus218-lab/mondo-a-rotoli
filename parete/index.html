@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Scrivi sulla parete</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  Form della parete: chi lo apre (dal QR) scrive una frase che compare
+  proiettata sulla parete (proiezione.html). Usa solo parete/api/:
+  nessun legame con le stampanti o con i form di mondo a rotoli.
+-->
+<style>
+  :root {
+    --fondo: #000;
+    --campo: #111316;
+    --ink: #F3F0EA;
+    --ink-soft: #8a929c;
+    --linea: #2a2f36;
+    --red: #EC3A3A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; background: var(--fondo); color: var(--ink); }
+  body {
+    font-family: 'Space Mono', ui-monospace, monospace;
+    display: flex;
+    justify-content: center;
+    padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 480px; display: flex; flex-direction: column; min-height: calc(100dvh - 56px); }
+
+  .segno {
+    display: block;
+    width: 34px; height: 6px;
+    background: var(--red);
+    margin-bottom: 28px;
+  }
+  h1 {
+    font-size: clamp(30px, 9vw, 44px);
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+  }
+  .sotto { color: var(--ink-soft); font-size: 14px; line-height: 1.6; margin-bottom: 28px; }
+
+  form { display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  textarea {
+    width: 100%;
+    min-height: 168px;
+    resize: none;
+    background: var(--campo);
+    color: var(--ink);
+    border: 1px solid var(--linea);
+    border-radius: 4px;
+    padding: 16px;
+    font: 700 20px/1.4 'Space Mono', ui-monospace, monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--ink-soft); }
+  textarea::placeholder { color: #4a5059; font-weight: 400; }
+
+  .riga { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--ink-soft); min-height: 20px; }
+  .conta.quasi { color: var(--ink); }
+  .conta.troppo { color: var(--red); }
+  .errore { color: var(--red); }
+
+  button {
+    margin-top: auto;
+    width: 100%;
+    padding: 18px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--red);
+    color: #fff;
+    font: 700 16px 'Space Mono', ui-monospace, monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: default; }
+
+  /* dopo l'invio */
+  .grazie { display: none; flex-direction: column; flex: 1; }
+  body.inviato form, body.inviato .sotto { display: none; }
+  body.inviato .grazie { display: flex; }
+  .grazie p { font-size: 15px; line-height: 1.6; color: var(--ink-soft); margin-bottom: 20px; }
+  .frase-inviata {
+    font-size: 22px; line-height: 1.35; font-weight: 700; color: var(--ink);
+    border-left: 4px solid var(--red);
+    padding: 4px 0 4px 16px;
+    margin: 8px 0 28px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .grazie button { background: transparent; border: 1px solid var(--linea); color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <span class="segno" aria-hidden="true"></span>
+  <h1>Scrivi sulla parete</h1>
+  <p class="sotto">La tua frase comparirà proiettata, davanti a tutti, tra pochi secondi. Senza nome.</p>
+
+  <form id="modulo" novalidate>
+    <textarea id="testo" name="text" aria-label="La tua frase" placeholder="scrivi qui…" maxlength="200" autocomplete="off" enterkeyhint="send"></textarea>
+    <div class="riga">
+      <span class="errore" id="errore" role="alert"></span>
+      <span class="conta" id="conta">0/200</span>
+    </div>
+    <button type="submit" id="invia" disabled>Manda sulla parete</button>
+  </form>
+
+  <section class="grazie" aria-live="polite">
+    <p>Fatto. Guarda la parete: tra poco tocca a te.</p>
+    <div class="frase-inviata" id="frase-inviata"></div>
+    <button type="button" id="altra">Scrivine un'altra</button>
+  </section>
+</main>
+
+<script>
+(() => {
+  const API_URL = './api';
+  const MAX = 200; // deve corrispondere a max_caratteri in api/config.php
+
+  const modulo = document.getElementById('modulo');
+  const testo = document.getElementById('testo');
+  const conta = document.getElementById('conta');
+  const errore = document.getElementById('errore');
+  const invia = document.getElementById('invia');
+
+  function aggiorna() {
+    const n = Array.from(testo.value).length;
+    conta.textContent = `${n}/${MAX}`;
+    conta.classList.toggle('quasi', n > MAX * 0.85 && n <= MAX);
+    conta.classList.toggle('troppo', n > MAX);
+    invia.disabled = testo.value.trim() === '' || n > MAX;
+    errore.textContent = '';
+  }
+  testo.addEventListener('input', aggiorna);
+
+  // Invio da tastiera (senza Maiusc) manda la frase, come in una chat
+  testo.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (!invia.disabled) modulo.requestSubmit();
+    }
+  });
+
+  modulo.addEventListener('submit', async e => {
+    e.preventDefault();
+    const frase = testo.value.trim();
+    if (!frase) return;
+    invia.disabled = true;
+    invia.textContent = 'Invio…';
+    try {
+      const risposta = await fetch(`${API_URL}/invia.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: frase }),
+      });
+      const dati = await risposta.json().catch(() => ({}));
+      if (!risposta.ok) throw new Error(dati.error || 'Qualcosa non va, riprova');
+      document.getElementById('frase-inviata').textContent = frase;
+      document.body.classList.add('inviato');
+      testo.value = '';
+    } catch (err) {
+      errore.textContent = err.message === 'Failed to fetch'
+        ? 'Niente connessione, riprova'
+        : err.message;
+    } finally {
+      invia.textContent = 'Manda sulla parete';
+      const messaggio = errore.textContent;
+      aggiorna(); // ricalcola contatore e pulsante (e pulisce l'errore…)
+      errore.textContent = messaggio; // …che invece va lasciato visibile
+    }
+  });
+
+  document.getElementById('altra').addEventListener('click', () => {
+    document.body.classList.remove('inviato');
+    aggiorna();
+    testo.focus();
+  });
+})();
+</script>
+</body>
+</html>

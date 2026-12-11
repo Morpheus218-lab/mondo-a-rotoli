@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>parete</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  Pagina da proiettare sulla parete. Mostra una frase alla volta, con
+  un'animazione tra una frase e l'altra. Le frasi nuove passano davanti a
+  tutto; quando non ne arrivano, la pagina fa girare quelle già ricevute.
+
+  Parametri facoltativi nell'indirizzo:
+    ?api=https://dominio/parete/api   dove sta frasi.php (predefinito: ./api)
+    &scrivi=testo              la riga in basso (invito a scrivere)
+    &demo=1                    frasi finte, senza server (per le prove)
+  Tasti: F = schermo intero, N = frase successiva.
+-->
+<style>
+  :root {
+    --fondo: #000;
+    --ink: #F3F0EA;
+    --ink-soft: #7d858f;
+    --red: #EC3A3A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--fondo);
+    color: var(--ink);
+    overflow: hidden;
+    cursor: none;
+    font-family: 'Space Mono', ui-monospace, monospace;
+  }
+
+  #palco {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8vh 8vw 14vh;
+  }
+
+  #frase {
+    max-width: 100%;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  /* ogni parola non va mai a capo al suo interno */
+  .parola { display: inline-block; white-space: nowrap; }
+
+  .pezzo {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(0.35em);
+    transition:
+      opacity 0.55s ease-out,
+      transform 0.7s cubic-bezier(.2,.8,.25,1);
+    transition-delay: var(--ritardo, 0s);
+    will-change: opacity, transform;
+  }
+  #frase.dentro .pezzo { opacity: 1; transform: none; }
+  #frase.fuori .pezzo {
+    opacity: 0;
+    transform: translateY(-0.3em);
+    transition-duration: 0.45s, 0.5s;
+    transition-timing-function: ease-in, ease-in;
+  }
+
+  /* trattino rosso tra una frase e l'altra */
+  #battito {
+    position: fixed;
+    left: 50%; top: 50%;
+    width: 2.6vw; height: 0.5vw;
+    min-width: 18px; min-height: 4px;
+    background: var(--red);
+    transform: translate(-50%, -50%) scaleX(0);
+    opacity: 0;
+    transition: transform 0.35s cubic-bezier(.2,.8,.25,1), opacity 0.25s;
+  }
+  #battito.acceso { transform: translate(-50%, -50%) scaleX(1); opacity: 1; }
+
+  #nuova {
+    position: fixed;
+    top: 5vh; left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(12px, 1.3vw, 26px);
+    letter-spacing: 0.3em;
+    color: var(--red);
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  #nuova.acceso { opacity: 1; }
+
+  #scrivi {
+    position: fixed;
+    bottom: 5vh; left: 0; right: 0;
+    text-align: center;
+    font-size: clamp(12px, 1.4vw, 28px);
+    color: var(--ink-soft);
+    letter-spacing: 0.08em;
+  }
+  #scrivi::before {
+    content: '';
+    display: inline-block;
+    width: 0.6em; height: 0.6em;
+    margin-right: 0.8em;
+    border-radius: 50%;
+    background: var(--red);
+    vertical-align: 0.05em;
+    animation: pulsa 2.4s ease-in-out infinite;
+  }
+  body.offline #scrivi::before { background: var(--ink-soft); animation: none; }
+  @keyframes pulsa { 50% { opacity: 0.25; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pezzo { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div id="palco"><p id="frase" aria-live="polite"></p></div>
+  <div id="battito"></div>
+  <div id="nuova">NUOVA</div>
+  <div id="scrivi"></div>
+
+<script>
+(() => {
+  const parametri = new URLSearchParams(location.search);
+  const API_URL = (parametri.get('api') || './api').replace(/\/$/, '');
+  const DEMO = parametri.get('demo') === '1';
+
+  const POLLING_MS = 3000;
+  const MAX_ARCHIVIO = 100;
+  const RINFRESCO_MS = 5 * 60 * 1000; // ricarica l'archivio dal server
+  const CHIAVE_CACHE = 'parete-archivio-v1';
+
+  const elFrase = document.getElementById('frase');
+  const elBattito = document.getElementById('battito');
+  const elNuova = document.getElementById('nuova');
+  document.getElementById('scrivi').textContent =
+    parametri.get('scrivi') || 'inquadra il QR e scrivi la tua frase';
+
+  const attendi = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- frasi: coda delle nuove + archivio da far girare ----------
+
+  let nuove = [];          // arrivate e non ancora mostrate: hanno la precedenza
+  let archivio = [];       // già mostrate, girano quando non arriva niente
+  let ultimoId = 0;
+  let giro = [];           // ordine casuale dell'archivio per il giro corrente
+  let ultimaMostrata = null;
+
+  // La cache serve solo come riserva se all'avvio manca la rete: al primo
+  // contatto col server si riparte comunque dalle ultime 40 frasi, così dopo
+  // una notte spenta non arriva una valanga di "nuove".
+  if (!DEMO) {
+    try {
+      const cache = JSON.parse(localStorage.getItem(CHIAVE_CACHE) || 'null');
+      if (cache && Array.isArray(cache.archivio)) archivio = cache.archivio;
+    } catch (_) {}
+  }
+
+  function salvaCache() {
+    if (DEMO) return;
+    try {
+      localStorage.setItem(CHIAVE_CACHE, JSON.stringify({ archivio }));
+    } catch (_) {}
+  }
+
+  function aggiungiAllArchivio(frase) {
+    if (archivio.some(f => f.id === frase.id)) return;
+    archivio.push(frase);
+    if (archivio.length > MAX_ARCHIVIO) archivio.shift();
+    salvaCache();
+  }
+
+  function prossima() {
+    if (nuove.length) return { ...nuove.shift(), nuova: true };
+    if (!archivio.length) return null;
+    if (!giro.length) {
+      giro = archivio.slice().sort(() => Math.random() - 0.5);
+      // non ripetere subito l'ultima frase mostrata
+      if (giro.length > 1 && ultimaMostrata && giro[0].id === ultimaMostrata.id) giro.push(giro.shift());
+    }
+    return { ...giro.shift(), nuova: false };
+  }
+
+  // ---------- polling del server ----------
+
+  let ultimoRinfresco = 0;
+
+  async function chiediAlServer() {
+    // All'avvio e ogni 5 minuti: l'archivio viene SOSTITUITO con le ultime
+    // frasi del server. Così una parola aggiunta a "parole_vietate" toglie
+    // dalla parete anche le frasi già arrivate.
+    const rinfresco = ultimoId === 0 || Date.now() - ultimoRinfresco > RINFRESCO_MS;
+    const url = new URL(`${API_URL}/frasi.php`, location.href);
+    if (rinfresco) url.searchParams.set('limit', String(MAX_ARCHIVIO));
+    else url.searchParams.set('dopo_id', String(ultimoId));
+
+    const risposta = await fetch(url, { cache: 'no-store' });
+    if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+    const dati = await risposta.json();
+    const frasi = (dati.frasi || []).map(f => ({ id: f.id, text: String(f.text) }));
+
+    if (rinfresco) {
+      const primaVolta = ultimoId === 0;
+      const valide = new Set(frasi.map(f => f.id));
+      // nuove arrivate dopo l'ultimo controllo restano in coda
+      const giaNote = new Set([...archivio, ...nuove].map(f => f.id));
+      if (!primaVolta) {
+        for (const f of frasi) if (f.id > ultimoId && !giaNote.has(f.id)) nuove.push(f);
+      }
+      nuove = nuove.filter(f => valide.has(f.id));
+      const inCoda = new Set(nuove.map(f => f.id));
+      archivio = frasi.filter(f => !inCoda.has(f.id));
+      giro = giro.filter(f => valide.has(f.id));
+      ultimoRinfresco = Date.now();
+    } else {
+      for (const f of frasi) if (!nuove.some(n => n.id === f.id)) nuove.push(f);
+    }
+    ultimoId = Math.max(ultimoId, dati.ultimo_id || 0);
+    salvaCache();
+  }
+
+  async function cicloPolling() {
+    let pausa = POLLING_MS;
+    for (;;) {
+      try {
+        await chiediAlServer();
+        document.body.classList.remove('offline');
+        pausa = POLLING_MS;
+      } catch (e) {
+        // senza rete la parete continua a far girare l'archivio
+        document.body.classList.add('offline');
+        pausa = Math.min(pausa * 2, 30000);
+      }
+      await attendi(pausa);
+    }
+  }
+
+  // ---------- modalità demo ----------
+
+  const FRASI_DEMO = [
+    'il mondo gira anche se non lo spingi',
+    'Napoli alle sei del mattino è un segreto',
+    'ho perso il treno ma ho trovato te',
+    'scrivo qui perché a voce non ci riesco',
+    'mamma, sto bene. davvero.',
+    'Ci vediamo dove il mare finisce e comincia il caffè. Porta le sigarette e quella canzone che non ricordiamo mai come fa.',
+    '☕',
+  ];
+  function avviaDemo() {
+    FRASI_DEMO.slice(0, 4).forEach((t, i) => aggiungiAllArchivio({ id: -(i + 1), text: t }));
+    let i = 4, id = 1000;
+    setInterval(() => {
+      nuove.push({ id: id++, text: FRASI_DEMO[i++ % FRASI_DEMO.length] });
+    }, 15000);
+  }
+
+  // ---------- disegno della frase ----------
+
+  // Le frasi lunghe si animano parola per parola invece che lettera per
+  // lettera: meno elementi in movimento, più leggero per il Raspberry.
+  const SOGLIA_PER_PAROLA = 160;
+
+  function costruisci(testo) {
+    elFrase.textContent = '';
+    const perParola = testo.length > SOGLIA_PER_PAROLA;
+    const righe = testo.split(/\r?\n/);
+    const pezzi = [];
+
+    righe.forEach((riga, r) => {
+      if (r > 0) elFrase.appendChild(document.createElement('br'));
+      const parole = riga.split(/(\s+)/);
+      for (const p of parole) {
+        if (!p) continue;
+        if (/^\s+$/.test(p)) { elFrase.appendChild(document.createTextNode(' ')); continue; }
+        const span = document.createElement('span');
+        span.className = 'parola';
+        if (perParola) {
+          const pezzo = document.createElement('span');
+          pezzo.className = 'pezzo';
+          pezzo.textContent = p;
+          span.appendChild(pezzo);
+          pezzi.push(pezzo);
+        } else {
+          for (const lettera of Array.from(p)) {
+            const pezzo = document.createElement('span');
+            pezzo.className = 'pezzo';
+            pezzo.textContent = lettera;
+            span.appendChild(pezzo);
+            pezzi.push(pezzo);
+          }
+        }
+        elFrase.appendChild(span);
+      }
+    });
+    return pezzi;
+  }
+
+  // Sceglie la dimensione più grande che fa stare la frase nel palco.
+  function adatta() {
+    const palco = document.getElementById('palco');
+    const stile = getComputedStyle(palco);
+    const larg = palco.clientWidth - parseFloat(stile.paddingLeft) - parseFloat(stile.paddingRight);
+    const alt = palco.clientHeight - parseFloat(stile.paddingTop) - parseFloat(stile.paddingBottom);
+    let min = 14, max = Math.min(innerWidth * 0.11, innerHeight * 0.22);
+    for (let i = 0; i < 14; i++) {
+      const prova = (min + max) / 2;
+      elFrase.style.fontSize = prova + 'px';
+      const sta = elFrase.scrollWidth <= larg + 1 && elFrase.scrollHeight <= alt + 1;
+      if (sta) min = prova; else max = prova;
+    }
+    elFrase.style.fontSize = min + 'px';
+  }
+
+  function impostaRitardi(pezzi, totaleMs) {
+    const passo = pezzi.length > 1 ? Math.min(45, totaleMs / (pezzi.length - 1)) : 0;
+    pezzi.forEach((p, i) => p.style.setProperty('--ritardo', (i * passo / 1000) + 's'));
+    return passo * Math.max(0, pezzi.length - 1);
+  }
+
+  function durataLettura(testo) {
+    // 4 s di base + il tempo per leggere, tra 5 e 16 secondi
+    return Math.max(5000, Math.min(16000, 4000 + testo.length * 65));
+  }
+
+  let salta = null; // tasto N: passa subito alla frase successiva
+  function attendiOSalta(ms) {
+    return new Promise(r => {
+      const t = setTimeout(() => { salta = null; r(); }, ms);
+      salta = () => { clearTimeout(t); salta = null; r(); };
+    });
+  }
+
+  async function mostra(frase) {
+    const pezzi = costruisci(frase.text);
+    adatta();
+    const durataIngresso = impostaRitardi(pezzi, 1600);
+    elNuova.classList.toggle('acceso', frase.nuova);
+    void elFrase.offsetWidth; // fa partire le transizioni dallo stato iniziale
+    elFrase.className = 'dentro';
+    await attendiOSalta(durataIngresso + 700 + durataLettura(frase.text));
+
+    // uscita: tutto insieme, più veloce dell'ingresso
+    impostaRitardi(pezzi, 350);
+    elFrase.className = 'fuori';
+    elNuova.classList.remove('acceso');
+    await attendi(350 + 500);
+  }
+
+  async function cicloParete() {
+    for (;;) {
+      const frase = prossima();
+      if (!frase) {
+        // ancora nessuna frase: si mostra l'invito a scrivere
+        await mostra({ id: 0, text: 'scrivi una frase\ne apparirà qui', nuova: false });
+      } else {
+        await mostra(frase);
+        ultimaMostrata = frase;
+        if (frase.nuova) aggiungiAllArchivio({ id: frase.id, text: frase.text });
+      }
+      // pausa tra due frasi con il trattino rosso
+      elBattito.classList.add('acceso');
+      await attendi(650);
+      elBattito.classList.remove('acceso');
+      await attendi(300);
+    }
+  }
+
+  // ---------- tasti ----------
+
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'f') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
+    } else if (k === 'n' && salta) {
+      salta();
+    }
+  });
+  addEventListener('resize', () => adatta());
+
+  // ---------- avvio ----------
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+    if (DEMO) avviaDemo(); else cicloPolling();
+    cicloParete();
+  });
+})();
+</script>
+</body>
+</html>
