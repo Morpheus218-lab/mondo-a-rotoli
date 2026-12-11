@@ -1,0 +1,31 @@
+<?php
+// parete/api/config.php.example
+// Copiare questo file in config.php (stessa cartella) e compilare.
+// config.php NON va committato — vedi .gitignore.
+//
+// La parete è indipendente da mondo a rotoli: meglio un database suo
+// (anche lo stesso va bene, la tabella "parete_frasi" è separata).
+
+return [
+    'db_host' => 'localhost',
+    'db_name' => 'nome_database_parete',
+    'db_user' => 'utente_database',
+    'db_pass' => 'password_database',
+
+    // lunghezza massima di una frase: sulla parete devono restare leggibili
+    'max_caratteri' => 200,
+
+    // ogni persona (IP) può inviare al massimo N frasi ogni M minuti
+    'rate_limit_max_frasi' => 3,
+    'rate_limit_finestra_minuti' => 2,
+
+    // Le frasi che contengono una di queste parole non vengono proiettate.
+    // Il filtro ignora maiuscole, accenti, spazi in mezzo e numeri al posto
+    // delle lettere (c4zz0). Una parola trova anche le varianti che iniziano
+    // così (es. "stronz" → stronzo, stronza, stronzate). Si può cambiare la
+    // lista anche durante la mostra: vale subito, anche per le frasi già
+    // arrivate.
+    'parole_vietate' => [
+        // 'parola1', 'parola2',
+    ],
+];

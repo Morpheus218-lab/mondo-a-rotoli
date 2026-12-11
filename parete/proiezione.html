@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>mondo a rotoli — parete</title>
+<title>parete</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -13,8 +13,7 @@
   tutto; quando non ne arrivano, la pagina fa girare quelle già ricevute.
 
   Parametri facoltativi nell'indirizzo:
-    ?api=https://dominio/api   dove sta parete.php (predefinito: ./api)
-    &origine=mondoarotoli      solo le frasi di un'origine
+    ?api=https://dominio/parete/api   dove sta frasi.php (predefinito: ./api)
     &scrivi=testo              la riga in basso (invito a scrivere)
     &demo=1                    frasi finte, senza server (per le prove)
   Tasti: F = schermo intero, N = frase successiva.
@@ -136,18 +135,18 @@
 (() => {
   const parametri = new URLSearchParams(location.search);
   const API_URL = (parametri.get('api') || './api').replace(/\/$/, '');
-  const ORIGINE = parametri.get('origine') || '';
   const DEMO = parametri.get('demo') === '1';
 
   const POLLING_MS = 3000;
-  const MAX_ARCHIVIO = 300;
+  const MAX_ARCHIVIO = 100;
+  const RINFRESCO_MS = 5 * 60 * 1000; // ricarica l'archivio dal server
   const CHIAVE_CACHE = 'parete-archivio-v1';
 
   const elFrase = document.getElementById('frase');
   const elBattito = document.getElementById('battito');
   const elNuova = document.getElementById('nuova');
   document.getElementById('scrivi').textContent =
-    parametri.get('scrivi') || 'scrivi la tua frase · mondo a rotoli';
+    parametri.get('scrivi') || 'inquadra il QR e scrivi la tua frase';
 
   const attendi = ms => new Promise(r => setTimeout(r, ms));
 
@@ -196,24 +195,39 @@
 
   // ---------- polling del server ----------
 
+  let ultimoRinfresco = 0;
+
   async function chiediAlServer() {
-    const primaVolta = ultimoId === 0;
-    const url = new URL(`${API_URL}/parete.php`, location.href);
-    if (primaVolta) url.searchParams.set('limit', '40');
+    // All'avvio e ogni 5 minuti: l'archivio viene SOSTITUITO con le ultime
+    // frasi del server. Così una parola aggiunta a "parole_vietate" toglie
+    // dalla parete anche le frasi già arrivate.
+    const rinfresco = ultimoId === 0 || Date.now() - ultimoRinfresco > RINFRESCO_MS;
+    const url = new URL(`${API_URL}/frasi.php`, location.href);
+    if (rinfresco) url.searchParams.set('limit', String(MAX_ARCHIVIO));
     else url.searchParams.set('dopo_id', String(ultimoId));
-    if (ORIGINE) url.searchParams.set('origine', ORIGINE);
 
     const risposta = await fetch(url, { cache: 'no-store' });
     if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
     const dati = await risposta.json();
+    const frasi = (dati.frasi || []).map(f => ({ id: f.id, text: String(f.text) }));
 
-    ultimoId = Math.max(ultimoId, dati.ultimo_id || 0);
-    for (const f of dati.frasi || []) {
-      const frase = { id: f.id, text: String(f.text) };
-      // al primo avvio le frasi vecchie vanno in archivio, non in coda
-      if (primaVolta) aggiungiAllArchivio(frase);
-      else if (!nuove.some(n => n.id === frase.id)) nuove.push(frase);
+    if (rinfresco) {
+      const primaVolta = ultimoId === 0;
+      const valide = new Set(frasi.map(f => f.id));
+      // nuove arrivate dopo l'ultimo controllo restano in coda
+      const giaNote = new Set([...archivio, ...nuove].map(f => f.id));
+      if (!primaVolta) {
+        for (const f of frasi) if (f.id > ultimoId && !giaNote.has(f.id)) nuove.push(f);
+      }
+      nuove = nuove.filter(f => valide.has(f.id));
+      const inCoda = new Set(nuove.map(f => f.id));
+      archivio = frasi.filter(f => !inCoda.has(f.id));
+      giro = giro.filter(f => valide.has(f.id));
+      ultimoRinfresco = Date.now();
+    } else {
+      for (const f of frasi) if (!nuove.some(n => n.id === f.id)) nuove.push(f);
     }
+    ultimoId = Math.max(ultimoId, dati.ultimo_id || 0);
     salvaCache();
   }
 
